@@ -18,7 +18,9 @@ crate's own load-bearing behavior.
   after the user deletes the app's row from System Settings, which is how #674 froze
   clicks machine-wide. `has_accessibility` pairs it with a throwaway filtering tap
   (`CGEventTapCreate` → NULL when the grant is gone); keep both, in that order — the
-  trust read is the cheap short-circuit, the probe is the truth. Never probe with
+  trust read is the cheap short-circuit, the probe is the truth. On macOS 27.3
+  and later, a PostEvent grant also qualifies the agent to run the same probe,
+  and the user-initiated prompt requests PostEvent. Never probe with
   `ListenOnly`: that asks about Input Monitoring, a different grant.
 - The live tap probes on cue, not every slice. `grant::ProbeCue` owns an `axwatch`
   watch — the `com.apple.accessibility.api` distributed notification plus tccd's

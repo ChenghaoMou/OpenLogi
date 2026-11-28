@@ -141,6 +141,7 @@ is its own framework call, so "the TCC layer" is just this table:
 | Permission | Crate | Symbol | Read / prompt |
 |---|---|---|---|
 | Accessibility | `objc2-application-services` (`HIServices` + `AXUIElement`) | `AXIsProcessTrusted` / `AXIsProcessTrustedWithOptions` | both in `openlogi-hook` |
+| Post Event (macOS 27.3+) | `objc2-core-graphics` (`CGEvent`) | `CGPreflightPostEventAccess` / `CGRequestPostEventAccess` | both in `openlogi-hook` |
 | Input Monitoring / Post Event | `objc2-io-kit` (`hidsystem`) | `IOHIDCheckAccess` / `IOHIDRequestAccess` | read in `openlogi-permissions`, prompt in `openlogi-hid` |
 | Bluetooth | `objc2` class lookup (see below) | `+[CBManager authorization]` | `openlogi-permissions` |
 | Camera / microphone | `openlogi-camera` (`capture_macos.rs`) | `+[AVCaptureDevice authorizationStatusForMediaType:]` / `requestAccessForMediaType:` | `openlogi-camera` |

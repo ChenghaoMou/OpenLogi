@@ -28,6 +28,8 @@ use core_graphics::event::{
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use objc2_app_kit::NSWorkspace;
 use objc2_application_services::{AXIsProcessTrusted, AXIsProcessTrustedWithOptions};
+use objc2_core_graphics::{CGPreflightPostEventAccess, CGRequestPostEventAccess};
+use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
 use tracing::{debug, error, warn};
 
 use crate::{
@@ -45,6 +47,14 @@ use watchdog::{
     LifecycleDecision, LifecycleExitReason, LifecycleObservation, LifecycleWatchdog, PowerEpoch,
     RearmBudget, TapPhase, Transition, WatchdogSignals,
 };
+
+fn uses_post_event_permission() -> bool {
+    NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion {
+        majorVersion: 27,
+        minorVersion: 3,
+        patchVersion: 0,
+    })
+}
 
 /// Everything `Hook` needs to control the background thread.
 pub(crate) struct HookInner {
@@ -168,24 +178,30 @@ impl HookBackend for Backend {
     /// after the user *deletes* the app's row from System Settings → Privacy &
     /// Security → Accessibility, so a hook that believes it would never learn it
     /// had been revoked, would keep re-arming a tap macOS no longer lets it
-    /// service, and would wedge clicks machine-wide until reboot (#674). Only
-    /// creating a filtering tap tracks the live grant, so both are consulted: the
-    /// trust read short-circuits the probe for a process that was never granted.
+    /// service, and would wedge clicks machine-wide until reboot (#674). The
+    /// trust and PostEvent checks only decide whether to probe. The filtering
+    /// tap is the capability check.
     /// While the tap is live, [`ProbeCue`] decides when this runs at all.
     fn has_accessibility() -> bool {
         // SAFETY: takes no arguments and only reads the current trust state — the
         // non-prompting counterpart of `AXIsProcessTrustedWithOptions`.
         let trusted = unsafe { AXIsProcessTrusted() };
-        trusted && can_filter_events()
+        let post_event_granted =
+            !trusted && uses_post_event_permission() && CGPreflightPostEventAccess();
+        (trusted || post_event_granted) && can_filter_events()
     }
 
-    /// Raise the Accessibility prompt + register the process. See
+    /// Request permission for the agent to filter events. See
     /// [`super::Hook::prompt_accessibility`].
     ///
-    /// The `kAXTrustedCheckOptionPrompt = true` option is what makes macOS surface
-    /// the dialog and list the process in System Settings; without it this is just
-    /// [`Self::has_accessibility`].
+    /// macOS 27.3 routes input utilities through the PostEvent request. Older
+    /// releases use the Accessibility request.
     fn prompt_accessibility() {
+        if uses_post_event_permission() {
+            CGRequestPostEventAccess();
+            return;
+        }
+
         use objc2_application_services::kAXTrustedCheckOptionPrompt;
         use objc2_core_foundation::{CFDictionary, kCFBooleanTrue};
 

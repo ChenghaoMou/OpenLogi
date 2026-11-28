@@ -46,6 +46,7 @@ objc2-core-graphics = { workspace = true, features = [
     "std",
     "CGDirectDisplay",
     "CGError",
+    "CGEvent",
     "CGEventSource",
     "CGEventTypes",
     "CGRemoteOperation",
@@ -59,6 +60,7 @@ objc2-foundation = { workspace = true, features = [
     "NSDictionary",
     "NSNotification",
     "NSOperation",
+    "NSProcessInfo",
     "NSString",
 ] }
 
